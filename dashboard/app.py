@@ -114,6 +114,13 @@ with right:
         group by 1
         """
     )
+    unpaid = cancel[cancel["payment_method"] == "(belum ada)"]
+    cancel = cancel[cancel["payment_method"] != "(belum ada)"]
+    if not unpaid.empty:
+        st.caption(
+            f"{int(unpaid['orders_placed'].sum())} pesanan yang belum memilih metode bayar "
+            "tidak ditampilkan di grafik ini."
+        )
     st.altair_chart(
         bar_h(cancel, "payment_method", "cancellation_rate", "Cancellation rate", ".1%"),
         width="stretch",
@@ -124,20 +131,27 @@ with left:
     st.markdown("**Repeat rate mingguan**")
     st.caption("Minggu awal rendah karena riwayat sebelum data mulai tidak ada.")
     repeat = query("select * from marts.agg_weekly_repeat_rate order by week_start")
+    repeat["minggu"] = pd.to_datetime(repeat["week_start"]).dt.strftime("%d %b")
+    repeat_base = alt.Chart(repeat).encode(
+        x=alt.X("minggu:O", title="Minggu mulai", sort=None, axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("repeat_rate:Q", title="Repeat rate", axis=alt.Axis(format="%")),
+    )
     st.altair_chart(
-        alt.Chart(repeat)
-        .mark_bar(color=BLUE, cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
-        .encode(
-            x=alt.X("week_start:T", title="Minggu mulai", axis=alt.Axis(format="%d %b")),
-            y=alt.Y("repeat_rate:Q", title="Repeat rate", axis=alt.Axis(format="%")),
-            tooltip=[
-                alt.Tooltip("week_start:T", title="Minggu", format="%d %b %Y"),
-                alt.Tooltip("buyers:Q", title="Pembeli"),
-                alt.Tooltip("returning_buyers:Q", title="Pembeli kembali"),
-                alt.Tooltip("repeat_rate:Q", title="Repeat rate", format=".1%"),
-            ],
-        )
-        .properties(height=260),
+        (
+            repeat_base.mark_bar(
+                color=BLUE, cornerRadiusTopLeft=4, cornerRadiusTopRight=4, size=48
+            ).encode(
+                tooltip=[
+                    alt.Tooltip("week_start:T", title="Minggu", format="%d %b %Y"),
+                    alt.Tooltip("buyers:Q", title="Pembeli"),
+                    alt.Tooltip("returning_buyers:Q", title="Pembeli kembali"),
+                    alt.Tooltip("repeat_rate:Q", title="Repeat rate", format=".1%"),
+                ],
+            )
+            + repeat_base.mark_text(dy=-8, fontSize=12).encode(
+                text=alt.Text("repeat_rate:Q", format=".0%")
+            )
+        ).properties(height=260),
         width="stretch",
     )
 
