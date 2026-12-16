@@ -1,0 +1,125 @@
+version: 2
+
+models:
+  - name: stg_marketplace__customers
+    description: Versi record pelanggan, sudah dedup dan waktunya diparse ke UTC.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [customer_id, updated_at_utc]
+    columns:
+      - name: customer_id
+        data_tests: [not_null]
+      - name: province_key
+        description: Provinsi dalam huruf besar tanpa spasi tepi, kunci join ke seed `provinces`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('provinces')
+                field: upper(province)
+      - name: updated_at_utc
+        data_tests: [not_null]
+
+  - name: stg_marketplace__products
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [product_id, updated_at_utc]
+    columns:
+      - name: product_id
+        data_tests: [not_null]
+      - name: category_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category_id
+      - name: price
+        data_tests: [not_null, non_negative]
+
+  - name: stg_marketplace__orders
+    description: Satu baris per perubahan status pesanan, sudah dedup.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_id, order_status, updated_at_utc]
+    columns:
+      - name: order_id
+        data_tests: [not_null]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [created, paid, shipped, delivered, cancelled, refunded]
+
+  - name: stg_marketplace__order_items
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: quantity
+        data_tests: [not_null, non_negative]
+      - name: net_amount
+        data_tests: [non_negative]
+
+  - name: stg_marketplace__payments
+    description: Event pembayaran, metode bayar sudah dinormalisasi.
+    columns:
+      - name: payment_id
+        data_tests: [not_null]
+      - name: payment_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [QRIS, VIRTUAL_ACCOUNT, E_WALLET, COD, CREDIT_CARD]
+      - name: payment_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [pending, settled, expired, failed, refunded]
+
+  - name: stg_marketplace__shipments
+    description: Event pengiriman. `event_at_wib` apa adanya dari sumber, `event_at_utc` hasil konversi.
+    columns:
+      - name: shipment_id
+        data_tests: [not_null]
+      - name: shipment_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [picked_up, in_transit, delivered, returned]
+
+unit_tests:
+  - name: test_payment_method_spellings_are_normalized
+    description: Semua ejaan metode bayar yang dikenal harus jatuh ke satu nilai baku.
+    model: stg_marketplace__payments
+    given:
+      - input: source('raw', 'payments')
+        rows:
+          - {payment_id: p1, method: "qris", status: "settled", event_time_ms: 1767600000000}
+          - {payment_id: p2, method: "VA", status: "pending", event_time_ms: 1767600000000}
+          - {payment_id: p3, method: "E-WALLET", status: "settled", event_time_ms: 1767600000000}
+          - {payment_id: p4, method: "ewallet", status: "settled", event_time_ms: 1767600000000}
+          - {payment_id: p5, method: " cod ", status: "failed", event_time_ms: 1767600000000}
+          - {payment_id: p6, method: "PayLater", status: "pending", event_time_ms: 1767600000000}
+    expect:
+      rows:
+        - {payment_id: p1, payment_method: QRIS}
+        - {payment_id: p2, payment_method: VIRTUAL_ACCOUNT}
+        - {payment_id: p3, payment_method: E_WALLET}
+        - {payment_id: p4, payment_method: E_WALLET}
+        - {payment_id: p5, payment_method: COD}
+        - {payment_id: p6, payment_method: UNKNOWN}
+
+  - name: test_shipment_wib_converted_to_utc
+    description: Jam WIB tanpa offset dari mitra logistik harus mundur 7 jam saat jadi UTC.
+    model: stg_marketplace__shipments
+    given:
+      - input: source('raw', 'shipments')
+        rows:
+          - {shipment_id: s1, status: "delivered", event_time: "2026-01-07 03:30:00"}
+    expect:
+      rows:
+        - {shipment_id: s1, event_at_utc: "2026-01-06 20:30:00"}

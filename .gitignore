@@ -1,0 +1,31 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Data hasil generator dan warehouse (dibuat ulang lewat `make data` dan `make run`)
+data/
+
+# dbt
+dbt_project/target/
+dbt_project/dbt_packages/
+dbt_project/logs/
+dbt_project/.user.yml
+logs/
+
+# Dagster
+.dagster_home/
+tmp*/
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+
+# Rahasia (proyek ini tidak butuh, tapi tetap dijaga)
+.env
+.env.*
+!.env.example

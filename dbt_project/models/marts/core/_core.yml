@@ -1,0 +1,86 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: >
+      Dimensi pelanggan SCD Type 2. Satu baris per versi alamat pelanggan, ditambah satu
+      baris `unknown` untuk pesanan yang data pelanggannya belum tiba.
+    columns:
+      - name: customer_sk
+        description: Surrogate key per versi (dbt_scd_id dari snapshot).
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: valid_from_utc
+        data_tests: [not_null]
+      - name: valid_to_utc
+        data_tests: [not_null]
+
+  - name: dim_products
+    description: Dimensi produk SCD Type 1 dengan nama kategori.
+    columns:
+      - name: product_sk
+        data_tests: [unique, not_null]
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: category_name
+        data_tests: [not_null]
+
+  - name: dim_date
+    description: Kalender WIB, rentang dihitung dari data pesanan.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: fct_orders
+    description: >
+      Fact pesanan. Grain: satu baris per pesanan. Model incremental (delete+insert per
+      order_id) yang menghitung ulang pesanan dengan event baru, pesanan dalam lookback
+      window, dan pesanan yang pelanggannya dulu belum diketahui.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_sk
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_sk
+      - name: order_date_wib
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [created, paid, shipped, delivered, cancelled, refunded]
+      - name: gmv_amount
+        data_tests: [not_null, non_negative]
+      - name: order_total_amount
+        data_tests: [non_negative]
+      - name: delivery_hours
+        data_tests: [non_negative]
+
+  - name: fct_order_items
+    description: Fact item pesanan. Grain satu baris per item pesanan.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: product_sk
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_sk
+      - name: customer_sk
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_sk

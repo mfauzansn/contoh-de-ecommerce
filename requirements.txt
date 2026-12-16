@@ -1,0 +1,13 @@
+# Versi dikunci supaya hasil run bisa diulang. Diuji dengan Python 3.12.
+duckdb==2.0.1
+dbt-core==1.12.8
+dbt-duckdb==1.12.0
+dagster==1.13.34
+dagster-webserver==1.13.34
+dagster-dbt==0.29.34
+pandas==3.1.2
+streamlit==1.68.0
+altair==6.4.0
+# dev
+ruff==0.17.7
+pytest==9.2.0

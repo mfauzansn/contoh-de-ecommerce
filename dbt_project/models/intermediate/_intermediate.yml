@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: int_customers__current
+    description: Keadaan terakhir tiap pelanggan dengan provinsi baku dari seed. Input snapshot `snp_customers`.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: province
+        description: Kosong berarti ada ejaan provinsi baru yang belum ada di seed.
+        data_tests: [not_null]
+
+  - name: int_orders__current
+    description: Satu baris per pesanan, status terakhir berdasarkan updated_at.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: int_order_items__by_order
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: int_payments__by_order
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: int_shipments__by_order
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]

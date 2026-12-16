@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ecommerce-pipeline"
+version = "0.1.0"
+description = "Contoh proyek portfolio Data Engineering: pipeline marketplace rekaan dengan DuckDB, dbt, dan Dagster."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.14"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.dagster]
+module_name = "ecommerce_pipeline.definitions"
+code_location_name = "ecommerce_pipeline"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["dbt_project/target", "dbt_project/dbt_packages"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

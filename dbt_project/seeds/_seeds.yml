@@ -1,0 +1,15 @@
+version: 2
+
+seeds:
+  - name: provinces
+    description: Provinsi, wilayah, dan janji SLA pengiriman (hari) marketplace rekaan.
+    columns:
+      - name: province
+        data_tests: [unique, not_null]
+      - name: sla_days
+        data_tests: [not_null]
+  - name: categories
+    description: Kategori produk. Generator data juga membaca berkas ini, jadi satu sumber.
+    columns:
+      - name: category_id
+        data_tests: [unique, not_null]

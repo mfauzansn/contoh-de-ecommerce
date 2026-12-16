@@ -1,0 +1,41 @@
+name: marketplace
+version: "1.0.0"
+config-version: 2
+profile: marketplace
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: target
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # WIB = UTC+7 sepanjang tahun (tanpa daylight saving), jadi offset tetap sudah cukup.
+  wib_offset_hours: 7
+  # Pesanan yang dibuat N hari terakhir selalu dihitung ulang di fct_orders (lookback window).
+  fct_orders_lookback_days: 3
+
+models:
+  marketplace:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  marketplace:
+    +schema: reference
+    provinces:
+      +column_types:
+        sla_days: integer
+
+snapshots:
+  marketplace:
+    +schema: snapshots

@@ -1,0 +1,20 @@
+province,region,sla_days
+DKI Jakarta,Jawa,3
+Jawa Barat,Jawa,3
+Banten,Jawa,3
+Jawa Tengah,Jawa,3
+DI Yogyakarta,Jawa,3
+Jawa Timur,Jawa,3
+Bali,Bali & Nusa Tenggara,4
+Nusa Tenggara Barat,Bali & Nusa Tenggara,5
+Sumatera Utara,Sumatera,4
+Sumatera Barat,Sumatera,4
+Sumatera Selatan,Sumatera,4
+Riau,Sumatera,4
+Lampung,Sumatera,4
+Kalimantan Timur,Kalimantan,5
+Kalimantan Barat,Kalimantan,5
+Sulawesi Selatan,Sulawesi,5
+Sulawesi Utara,Sulawesi,5
+Maluku,Maluku & Papua,7
+Papua,Maluku & Papua,7

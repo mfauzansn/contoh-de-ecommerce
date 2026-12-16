@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: agg_daily_gmv_province
+    description: GMV harian (tanggal WIB) per provinsi domisili pelanggan saat pesanan dibuat.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_date_wib, province]
+    columns:
+      - name: gmv_amount
+        data_tests: [not_null, non_negative]
+
+  - name: agg_weekly_repeat_rate
+    description: Persentase pembeli mingguan yang sudah pernah belanja sebelumnya (dalam rentang data).
+    columns:
+      - name: week_start
+        data_tests: [unique, not_null]
+
+  - name: agg_cancellation_by_payment
+    description: Cancellation rate per metode bayar per minggu.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [week_start, payment_method]
+
+  - name: agg_delivery_sla
+    description: Rata-rata jam pengiriman, p90, dan persentase sesuai SLA per minggu, wilayah, kurir.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [week_start, region, courier]
+
+exposures:
+  - name: dashboard_marketplace
+    label: Dashboard marketplace (Streamlit)
+    type: dashboard
+    maturity: low
+    description: Dashboard ringkas di folder `dashboard/` yang membaca empat mart reporting.
+    owner:
+      name: tim anakdata
+    depends_on:
+      - ref('agg_daily_gmv_province')
+      - ref('agg_weekly_repeat_rate')
+      - ref('agg_cancellation_by_payment')
+      - ref('agg_delivery_sla')

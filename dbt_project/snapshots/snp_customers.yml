@@ -1,0 +1,11 @@
+snapshots:
+  - name: snp_customers
+    description: >
+      SCD Type 2 untuk pelanggan. Setiap kali alamat (kota/provinsi) berubah, versi lama
+      ditutup (`dbt_valid_to`) dan versi baru dibuka. Strategi timestamp memakai
+      `updated_at_utc` dari sumber.
+    relation: ref('int_customers__current')
+    config:
+      unique_key: customer_id
+      strategy: timestamp
+      updated_at: updated_at_utc

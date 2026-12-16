@@ -1,0 +1,26 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Data mentah dari API marketplace rekaan, dimuat apa adanya oleh
+      `ecommerce_pipeline.ingest` (append-only). Tiap baris membawa `_batch_id`,
+      `_drop_date`, `_source_file`, dan `_ingested_at`.
+    schema: raw
+    config:
+      loaded_at_field: _ingested_at
+      freshness:
+        warn_after: {count: 26, period: hour}
+    tables:
+      - name: customers
+        description: Record pelanggan setiap kali dibuat atau berubah (termasuk pindah alamat).
+      - name: products
+        description: Record produk setiap kali dibuat atau harganya berubah.
+      - name: orders
+        description: Satu record per perubahan status pesanan. Waktu dalam ISO-8601 UTC (akhiran Z).
+      - name: order_items
+        description: Item pesanan, dikirim sekali saat pesanan dibuat (kadang duplikat).
+      - name: payments
+        description: Event pembayaran dari payment gateway. Waktu dalam epoch milidetik.
+      - name: shipments
+        description: Event pengiriman dari mitra logistik. Waktu dalam WIB tanpa offset.
