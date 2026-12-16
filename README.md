@@ -7,43 +7,39 @@
 
 <p align="center">
   <img src="docs/img/hero.svg" width="100%"
-       alt="Alur data: API rekaan mengirim drop harian, Python memuat drop baru ke DuckDB, dbt merapikan dan menghitung data sampai mart, Streamlit menampilkan dashboard. Dagster menjalankan semuanya tiap pagi, GitHub Actions menguji tiap push.">
+       alt="Alur data: API rekaan mengirim drop harian, Python memuat drop baru ke DuckDB, dbt merapikan dan menghitung data sampai mart, Streamlit menampilkan dashboard. Dagster menjalankan semuanya tiap pagi, GitHub Actions menjalankan test di tiap push.">
 </p>
 
-Pipeline batch end-to-end untuk marketplace rekaan di Indonesia: sumber ala API yang mengirim
-drop harian, ingest incremental dengan watermark ke DuckDB, transformasi dbt sampai star schema
-(lengkap dengan snapshot SCD2 dan fact incremental), orkestrasi Dagster, CI di GitHub Actions,
-dan dashboard Streamlit kecil. Semua jalan di laptop atau GitHub Codespaces tanpa Docker dan tanpa
-akun cloud.
+Repo ini berisi pipeline batch end-to-end untuk marketplace rekaan di Indonesia. Source-nya meniru
+API yang mengirim drop harian, lalu Python memuat drop baru ke DuckDB secara incremental dengan
+watermark. dbt mentransformasi data sampai star schema, lengkap dengan snapshot SCD Type 2 dan
+fact table incremental, dan hasil akhirnya dibaca dashboard Streamlit. Dagster mengatur urutan dan
+jadwal run, sedangkan GitHub Actions menjalankan CI di tiap push. Semuanya jalan di laptop atau
+GitHub Codespaces tanpa Docker dan tanpa akun cloud.
 
 ## Dalam 1 menit (untuk siapa saja)
 
 Tim operasional sebuah marketplace ingin empat angka setiap pagi: nilai penjualan per provinsi,
 berapa pembeli yang kembali belanja, metode bayar mana yang paling sering batal, dan apakah paket
-sampai sesuai janji. Data dari sistem penjualan tidak bisa langsung dihitung, karena satu kejadian
-bisa terkirim dua kali, jamnya memakai zona waktu yang berbeda-beda, dan ejaan metode bayar tidak
-seragam. Kalau dijumlahkan mentah-mentah, angkanya meleset tanpa ada yang sadar. Pipeline di repo
-ini merapikan data itu secara otomatis, memeriksanya dengan 82 test, lalu menaruh hasilnya di
-dashboard yang bisa langsung dibaca orang non-teknis.
-
-<p align="center">
-  <img src="docs/img/sebelum-sesudah.svg" width="100%"
-       alt="Satu pesanan sebelum dan sesudah pipeline: 11 baris mentah dengan duplikat, jam UTC, ejaan qris huruf kecil, dan jam WIB tanpa zona menjadi satu baris rapi di fct_orders, lalu masuk ke grafik pesanan batal per metode bayar.">
-</p>
+sampai sesuai janji. Data dari sistem penjualan tidak bisa langsung dihitung. Satu kejadian bisa
+terkirim dua kali, jamnya memakai timezone yang berbeda-beda, dan ejaan metode bayar tidak seragam.
+Kalau dijumlahkan mentah-mentah, angkanya meleset tanpa ada yang sadar. Pipeline di repo ini
+merapikan data itu secara otomatis, memeriksanya dengan 82 test, lalu menaruh hasilnya di dashboard
+yang bisa dibaca orang non-teknis.
 
 **Apa yang terjadi tiap pagi:**
 
-1. **Data baru diambil.** Dagster memeriksa berkas yang dikirim sistem sumber, lalu memuat hanya
-   berkas yang belum pernah dimuat.
-2. **Data mentah disimpan apa adanya.** Semua baris masuk ke DuckDB tanpa diubah, jadi
-   perhitungan bisa diulang dari awal kalau ada yang salah.
-3. **Data dirapikan dan dihitung.** dbt membuang kiriman ganda, menyamakan zona waktu, menyeragamkan
-   ejaan, lalu menghitung tabel ringkasan untuk dashboard.
-4. **Diperiksa, baru disajikan.** Test dijalankan di tiap langkah. Kalau ada yang gagal, tabel
+1. **Data baru diambil.** Dagster menjalankan ingest Python yang memeriksa berkas kiriman sistem
+   sumber dan memuat berkas yang belum pernah dimuat.
+2. **Data mentah disimpan apa adanya.** Semua baris masuk ke DuckDB tanpa diubah, jadi perhitungan
+   bisa diulang dari awal kalau ada yang salah.
+3. **Data dirapikan dan dihitung.** dbt membuang kiriman ganda, menyamakan timezone, dan
+   menyeragamkan ejaan, lalu menghitung tabel ringkasan untuk dashboard.
+4. **Angka dicek sebelum tampil.** Test berjalan di tiap langkah. Kalau ada yang gagal, tabel
    sesudahnya tidak diperbarui dan run ditandai gagal, sehingga dashboard tidak menampilkan angka
    yang salah.
 
-Jadwalnya sudah disiapkan untuk pukul 06.00 WIB. Di laptop, kamu menjalankan langkah yang sama
+Schedule-nya sudah disiapkan untuk pukul 06.00 WIB. Di laptop, kamu menjalankan langkah yang sama
 dengan `make run`.
 
 ## Tampilan
@@ -51,74 +47,84 @@ dengan `make run`.
 Semua gambar di bawah diambil dari pipeline repo ini setelah `make data && make run` (28 hari data
 rekaan, 5 Januari s.d. 1 Februari 2026).
 
-**Dashboard Streamlit** (`make dashboard`): ringkasan GMV, jumlah pesanan, cancellation rate, dan
-SLA pengiriman, dibaca dari `fct_orders` dan empat mart reporting.
+**Sebelum dan sesudah pipeline.** Ikuti pesanan O0001783: 11 baris raw yang berantakan menjadi satu
+baris di `fct_orders`, lalu ikut terhitung di grafik cancellation rate.
+
+<p align="center">
+  <img src="docs/img/sebelum-sesudah.svg" width="100%"
+       alt="Satu pesanan sebelum dan sesudah pipeline: 11 baris mentah dengan duplikat, jam UTC, ejaan qris huruf kecil, dan jam WIB tanpa timezone menjadi satu baris rapi di fct_orders, lalu masuk ke grafik cancellation rate per metode bayar.">
+</p>
+
+**Dashboard Streamlit** (`make dashboard`). Empat angka di baris atas (GMV, jumlah pesanan,
+cancellation rate, dan SLA pengiriman) dibaca dari `fct_orders`, grafik di bawahnya dari empat mart
+reporting.
 
 <p align="center"><img src="docs/img/dashboard.png" width="100%" alt="Dashboard Streamlit: GMV Rp2.572.863.700, 5.078 pesanan, cancellation rate 10,4%, sesuai SLA 80,8%, grafik GMV harian, provinsi teratas, batal per metode bayar, repeat rate mingguan, dan SLA per wilayah."></p>
 
-**Lineage dbt** (`make docs`): dari tabel raw di kiri, lewat staging dan intermediate, sampai
-`fct_orders`, mart reporting, singular test, dan exposure dashboard di kanan.
+**Lineage dbt** (`make docs`). Baca dari kiri ke kanan: tabel raw, model staging dan intermediate,
+`fct_orders`, mart reporting, singular test, lalu exposure dashboard.
 
 <p align="center"><img src="docs/img/dbt-lineage.png" width="100%" alt="Grafik lineage dbt untuk fct_orders: raw.orders, raw.payments, raw.shipments, raw.order_items ke model staging, intermediate, fct_orders, empat mart agg, dan exposure Dashboard marketplace (Streamlit)."></p>
 
-**Asset graph Dagster** (`make dagster-ui`): asset `raw/orders` hasil ingest Python tersambung
-langsung ke model dbt sesudahnya, jadi satu job menjalankan keduanya.
+**Asset graph Dagster** (`make dagster-ui`). Perhatikan asset `raw/orders` hasil ingest Python yang
+tersambung langsung ke model dbt, sehingga satu job menjalankan keduanya.
 
 <p align="center"><img src="docs/img/dagster-lineage.png" width="80%" alt="Lineage Dagster dari asset raw orders di grup ingest ke stg_marketplace__orders, int_orders__current, fct_orders, lalu mart agg dan fct_order_items di grup default."></p>
 
 ## Coba sendiri dalam 3 perintah
 
-Butuh Python 3.12 dan `make`. Tidak butuh Docker, database server, atau kredensial apa pun.
+Kamu butuh Python 3.12 dan `make`. Docker, database server, dan kredensial tidak diperlukan.
 
 ```bash
 make setup   # buat .venv dan pasang dependensi (sekali saja)
-make data    # tulis 28 hari data rekaan
-make run     # ingest + dbt build (model dan test), lewat job Dagster
+make data    # tulis drop rekaan hari ke-1..28 ke data/source_api/drops/
+make run     # job Dagster: ingest drop baru, lalu dbt build (seed, snapshot, model, test)
 ```
 
-Lalu buka hasilnya dengan `make dashboard` (http://localhost:8501). Tidak mau memasang apa pun di
-laptop? Buka repo ini di GitHub Codespaces; ketiga perintah di atas jalan otomatis
-([caranya](#github-codespaces)).
+Setelah itu buka hasilnya dengan `make dashboard` (http://localhost:8501), atau jalankan seluruh
+test dengan `make test` (ruff, pytest, dan dbt test).
+
+Kalau `python3.12` tidak ada di PATH, sebutkan path-nya: `make setup PYTHON=/path/ke/python3.12`.
+Repo ini diuji dengan Python 3.12; Python 3.14 belum didukung oleh dependensinya.
+
+| Perintah | Fungsi |
+|---|---|
+| `make dashboard` | dashboard Streamlit di http://localhost:8501 |
+| `make dagster-ui` | UI Dagster di http://localhost:3000 (lineage, asset check, schedule) |
+| `make docs` | dbt docs di http://localhost:8080 |
+| `make status` | watermark, jumlah baris, dan baris `fct_orders` yang ditulis ulang run terakhir |
+| `make ingest` / `make dbt-build` | jalankan satu langkah tanpa Dagster (untuk debugging) |
+| `make reset` | hapus data dan warehouse, mulai dari nol |
+
+### GitHub Codespaces
+
+Kalau tidak mau memasang apa pun di laptop, buka repo di Codespaces (**Code → Codespaces → Create
+codespace on main**). Devcontainer memakai image Python 3.12 dan otomatis menjalankan
+`make setup && make data && make run`. Setelah selesai, jalankan `make dashboard` atau
+`make dagster-ui`; port 8501 dan 3000 sudah diteruskan.
 
 ---
 
 **Bagian teknis:**
-[Pertanyaan bisnis](#pertanyaan-bisnis) ·
 [Arsitektur](#arsitektur) ·
 [Model data](#model-data) ·
-[Cara menjalankan](#cara-menjalankan) ·
-[Masalah data](#masalah-data-yang-disimulasikan) ·
-[Data quality](#strategi-data-quality) ·
+[Cara kerja pipeline](#cara-kerja-pipeline) ·
+[Data quality](#data-quality) ·
 [Keputusan desain](#keputusan-desain-dan-trade-off) ·
 [Hasil run](#hasil-run-contoh) ·
 [Keterbatasan](#keterbatasan) ·
 [Ke production](#kalau-dibawa-ke-production)
 
-## Pertanyaan bisnis
-
-Tim operasional marketplace rekaan ini ingin empat angka yang bisa dipercaya setiap pagi:
-
-| Pertanyaan | Mart | Definisi singkat |
-|---|---|---|
-| Berapa GMV harian per provinsi? | `agg_daily_gmv_province` | Nilai barang (setelah diskon item) dari pesanan yang tidak batal. Tanggal = tanggal WIB saat pesanan dibuat. Provinsi = domisili pelanggan **saat pesanan dibuat** (SCD2). |
-| Berapa repeat rate pembeli? | `agg_weekly_repeat_rate` | Dari pembeli minggu itu, persentase yang sudah pernah belanja sebelumnya di dalam rentang data. |
-| Metode bayar mana yang paling sering batal? | `agg_cancellation_by_payment` | Pesanan berstatus `cancelled` dibagi seluruh pesanan, per metode bayar (QRIS, VA, e-wallet, COD, kartu kredit) dan per minggu, dipecah per alasan batal. |
-| Seberapa sering paket sampai sesuai janji (delivery SLA)? | `agg_delivery_sla` | Jam dari pembayaran (atau dari pesanan dibuat untuk COD) sampai paket diterima, dibanding janji SLA per provinsi di seed `provinces`. |
-
-Keempat mart dibaca dashboard di `dashboard/app.py`. Pola yang terlihat di sana (misalnya
-COD lebih banyak di luar Jawa) **ditanam oleh generator**, jadi jangan dibaca sebagai temuan
-tentang pasar Indonesia.
-
 ## Arsitektur
 
-Gambar di bagian atas halaman ini adalah ringkasan arsitekturnya. Versi teknis lengkap ada di
-diagram Mermaid di bawah.
+Gambar di bagian atas halaman ini meringkas arsitekturnya, dan diagram Mermaid di bawah memuat
+versi teknisnya.
 
-| Lapisan | Tool | Versi (dikunci di `requirements.txt`) |
+| Peran | Tool | Versi (dikunci di `requirements.txt`) |
 |---|---|---|
 | Bahasa | Python | 3.12 |
 | Data warehouse | DuckDB | 2.0.1 |
-| Transformasi | dbt-core + dbt-duckdb | 1.12.8 + 1.12.0 |
+| Transformation | dbt-core + dbt-duckdb | 1.12.8 + 1.12.0 |
 | Orchestration | Dagster + dagster-dbt | 1.13.34 + 0.29.34 |
 | Dashboard | Streamlit + Altair | 1.68.0 + 6.4.0 |
 | Lint & test | ruff, pytest | 0.17.7, 9.2.0 |
@@ -129,7 +135,7 @@ diagram Mermaid di bawah.
 
 ```mermaid
 flowchart LR
-    gen["generator.py<br/>data rekaan, seed tetap"] -->|"drop harian JSONL<br/>+ _manifest.json"| src[("data/source_api<br/>(API sumber rekaan)")]
+    gen["generator.py<br/>data rekaan, seed tetap"] -->|"drop harian JSONL<br/>+ _manifest.json"| src[("data/source_api<br/>(API source rekaan)")]
     src -->|"ingest.py<br/>watermark + _batch_id"| raw[("DuckDB<br/>schema raw")]
     raw --> stg["dbt staging<br/>dedup, parse waktu, normalisasi"]
     stg --> int["dbt intermediate<br/>status terakhir per pesanan"]
@@ -140,7 +146,7 @@ flowchart LR
     fct --> agg["mart reporting<br/>agg_*"]
     agg --> dash["Dashboard Streamlit"]
 
-    dag{{"Dagster: job marketplace_daily<br/>schedule 06.00 WIB, asset checks"}} -.->|orkestrasi| raw
+    dag{{"Dagster: job marketplace_daily<br/>schedule 06.00 WIB, asset checks"}} -.->|orchestration| raw
     dag -.->|"dagster-dbt: dbt build"| stg
 ```
 
@@ -152,7 +158,7 @@ flowchart LR
 ```
 .
 ├── src/ecommerce_pipeline/
-│   ├── generator.py      # sistem sumber rekaan: simulasi 45 hari, tulis drop 1..UNTIL
+│   ├── generator.py      # source system rekaan: simulasi 45 hari, tulis drop 1..UNTIL
 │   ├── source_api.py     # "klien API": daftar drop lengkap (yang punya _manifest.json)
 │   ├── ingest.py         # ingest incremental ke raw.*, satu transaksi per drop
 │   ├── definitions.py    # Dagster: asset, asset check, job, schedule
@@ -165,8 +171,8 @@ flowchart LR
 │   ├── models/marts/reporting/  # agg_* untuk dashboard
 │   ├── snapshots/            # snp_customers (SCD2)
 │   ├── seeds/                # provinces.csv, categories.csv
-│   ├── macros/               # konversi zona waktu, normalisasi metode bayar
-│   └── tests/                # generic custom + singular
+│   ├── macros/               # konversi timezone, normalisasi metode bayar
+│   └── tests/                # generic test custom + singular test
 ├── dashboard/app.py
 ├── docs/img/                 # gambar README
 ├── tests/                    # pytest: generator, ingest, incremental vs full refresh, Dagster, dashboard
@@ -179,23 +185,23 @@ flowchart LR
 
 ## Model data
 
-Star schema di schema `marts`. Semua timestamp disimpan dalam UTC (kolom `*_utc`); tanggal
-bisnis dihitung dalam WIB (kolom `*_wib`).
+Star schema ada di schema `marts`. Semua timestamp disimpan dalam UTC (kolom `*_utc`), sedangkan
+tanggal bisnis dihitung dalam WIB (kolom `*_wib`).
 
 <p align="center"><img src="docs/img/model-data.svg" width="100%" alt="Star schema: fct_orders di tengah dengan grain satu baris per pesanan, dihubungkan ke dim_customers (SCD Type 2), dim_date, fct_order_items, dan dim_products, lalu ke empat mart reporting."></p>
 
 | Tabel | Jenis | Grain | Catatan |
 |---|---|---|---|
-| `fct_orders` | fact, **incremental** | satu baris per pesanan | status terakhir, nilai, pembayaran, pengiriman, SLA |
-| `fct_order_items` | fact | satu baris per item pesanan | harga saat transaksi (`unit_price`), dibangun ulang penuh |
-| `dim_customers` | dimensi **SCD Type 2** | satu baris per versi alamat pelanggan | dari snapshot; ada baris `unknown` |
-| `dim_products` | dimensi SCD Type 1 | satu baris per produk | nama dan kategori terbaru |
-| `dim_date` | dimensi | satu baris per tanggal WIB | rentang dihitung dari data |
-| `agg_*` | mart reporting | lihat tabel pertanyaan bisnis | dibaca dashboard |
+| `fct_orders` | fact table, **incremental** | satu baris per pesanan | status terakhir, nilai, pembayaran, pengiriman, SLA |
+| `fct_order_items` | fact table | satu baris per item pesanan | harga saat transaksi (`unit_price`), full rebuild tiap run |
+| `dim_customers` | dimension table, **SCD Type 2** | satu baris per versi alamat pelanggan | dari snapshot; ada baris `unknown` |
+| `dim_products` | dimension table, SCD Type 1 | satu baris per produk | nama dan kategori terbaru |
+| `dim_date` | dimension table | satu baris per tanggal WIB | rentang dihitung dari data |
+| `agg_*` | mart reporting | lihat tabel di bawah | dibaca dashboard |
 
-**Surrogate key.** `customer_sk` = `dbt_scd_id` dari snapshot (hash `customer_id` + waktu
-versi), jadi tiap versi alamat punya key sendiri. `product_sk` = `md5(product_id)`.
-`fct_orders` mencari versi pelanggan dengan *point-in-time join*: versi yang `valid_from_utc <=
+**Surrogate key.** `customer_sk` diambil dari `dbt_scd_id` snapshot (hash `customer_id` + waktu
+versi), jadi tiap versi alamat punya key sendiri. `product_sk` = `md5(product_id)`. `fct_orders`
+mencari versi pelanggan dengan *point-in-time join*: versi yang memenuhi `valid_from_utc <=
 order_created_at_utc < valid_to_utc`.
 
 <details>
@@ -215,98 +221,101 @@ erDiagram
 
 </details>
 
-## Cara menjalankan
+### Mart reporting dan definisinya
 
-### Lokal
+Tiap mart menjawab satu dari empat pertanyaan tim operasional dan dibaca dashboard di
+`dashboard/app.py`.
 
-Butuh Python 3.12 dan `make`. Tidak butuh Docker, database server, atau kredensial apa pun.
+| Pertanyaan | Mart | Definisi singkat |
+|---|---|---|
+| Berapa GMV harian per provinsi? | `agg_daily_gmv_province` | Nilai barang (setelah diskon item) dari pesanan yang tidak batal. Tanggal = tanggal WIB saat pesanan dibuat. Provinsi = domisili pelanggan **saat pesanan dibuat** (SCD Type 2). |
+| Berapa repeat rate pembeli? | `agg_weekly_repeat_rate` | Dari pembeli minggu itu, persentase yang sudah pernah belanja sebelumnya di dalam rentang data. |
+| Metode bayar mana yang paling sering batal? | `agg_cancellation_by_payment` | Cancellation rate: pesanan berstatus `cancelled` dibagi seluruh pesanan, per metode bayar (QRIS, VA, e-wallet, COD, kartu kredit) dan per minggu, dipecah per alasan batal. |
+| Seberapa sering paket sampai sesuai janji (delivery SLA)? | `agg_delivery_sla` | Jam dari pembayaran (atau dari pesanan dibuat untuk COD) sampai paket diterima, dibanding janji SLA per provinsi di seed `provinces`. |
 
-```bash
-make setup          # buat .venv, pasang dependensi (sekali saja)
-make data           # tulis drop rekaan hari ke-1..28 ke data/source_api/drops/
-make run            # job Dagster: ingest drop baru, lalu dbt build (seed, snapshot, model, test)
-make test           # ruff + pytest + dbt test
-```
+Pola yang terlihat di dashboard, misalnya COD lebih banyak di luar Jawa, **ditanam oleh
+generator**. Jangan membacanya sebagai temuan tentang pasar Indonesia.
 
-Kalau `python3.12` tidak ada di PATH, sebutkan path-nya: `make setup PYTHON=/path/ke/python3.12`.
-Repo ini diuji dengan Python 3.12; Python 3.14 belum didukung tumpukan ini.
+## Cara kerja pipeline
 
-Simulasikan hari berikutnya dan lihat incremental bekerja:
+### Masalah data yang ditangani
+
+Generator sengaja menanam masalah yang biasa kamu temui di data transaksi sungguhan, dan tiap
+masalah punya tempat penanganan yang jelas:
+
+| Masalah | Contoh di data | Ditangani di |
+|---|---|---|
+| Event duplikat | record yang sama dikirim dua kali, di drop yang sama atau drop besoknya | `stg_*`: dedup dengan `row_number()` per natural key + waktu event |
+| Late-arriving update | status `delivered` tiba 1–3 hari setelah kejadian, kadang setelah status yang lebih baru | `int_orders__current` memilih status terakhir menurut `updated_at` (waktu kejadian), apa pun urutan kedatangannya; `fct_orders` menghitung ulang pesanan yang punya event baru |
+| Pelanggan pindah alamat | `customer_id` sama, kota/provinsi berubah | snapshot `snp_customers` (SCD Type 2) + point-in-time join |
+| Late-arriving dimension | pesanan tiba lebih dulu daripada record pelanggannya | baris `unknown` di `dim_customers`, dicoba ulang di run berikutnya; test `warn_orders_with_unknown_customer` |
+| Pesanan batal dan refund | pembayaran kedaluwarsa, dibatalkan pembeli, COD ditolak, refund setelah diterima | `status_reason`, `is_cancelled`, `is_refunded`, `net_gmv_amount` |
+| Timezone campur | orders: ISO UTC (`...Z`); payments: epoch milidetik; shipments: jam WIB tanpa offset | macro `parse_iso_utc`, `epoch_ms()`, `wib_to_utc`; singular test `assert_delivery_after_order` |
+| Ejaan tidak seragam | `QRIS`/`qris`, `VA`/`virtual_account`, provinsi huruf besar atau berspasi | macro `normalize_payment_method` (+ unit test), `province_key` dicocokkan ke seed |
+| Drop belum lengkap | folder drop tanpa `_manifest.json` | `source_api.py` melewatinya sampai manifest ada |
+
+### Incremental load
+
+Pipeline memakai incremental load di dua tempat:
+
+- **Ingest** memakai watermark tanggal drop. Tabel raw bersifat append-only dan tidak pernah
+  di-update, sehingga bisa di-replay kapan saja dengan `--full-refresh`.
+- **`fct_orders`** memakai strategi `delete+insert` per `order_id`. Run menghitung ulang pesanan
+  yang punya event baru di salah satu dari empat source (dideteksi lewat `_batch_id` sehingga tidak
+  bergantung pada jam sistem), pesanan dalam lookback window 3 hari, dan pesanan yang pelanggannya
+  dulu belum diketahui. Pemilihan event yang diproses mengikuti waktu kedatangan, sedangkan status
+  terakhir ditentukan oleh waktu kejadian. Dengan cara ini late-arriving data tetap masuk tanpa
+  menimpa status yang lebih baru.
+
+`fct_order_items` dan mart reporting memakai full rebuild tiap run. Di skala ini cara itu lebih murah
+daripada menambah logika incremental.
+
+Untuk melihat incremental bekerja, simulasikan hari berikutnya:
 
 ```bash
 make data UNTIL=29 && make run    # hanya drop 2026-02-02 yang dimuat
 make status                       # watermark, jumlah baris, baris mana yang ditulis ulang
 ```
 
-Lainnya:
+## Data quality
 
-| Perintah | Fungsi |
-|---|---|
-| `make dashboard` | dashboard Streamlit di http://localhost:8501 |
-| `make dagster-ui` | UI Dagster di http://localhost:3000 (lineage, asset check, schedule) |
-| `make docs` | dbt docs di http://localhost:8080 |
-| `make ingest` / `make dbt-build` | jalankan satu langkah tanpa Dagster (untuk debugging) |
-| `make reset` | hapus data dan warehouse, mulai dari nol |
+Test dipasang di setiap layer. Kesalahan yang paling mahal kalau lolos, seperti fact table
+incremental yang menyimpang dari hitungan penuh, punya test sendiri. Angka di gambar berasal dari
+keluaran `dbt test` pada run terakhir.
 
-### GitHub Codespaces
-
-Buka repo di Codespaces (**Code → Codespaces → Create codespace on main**). Devcontainer
-memakai image Python 3.12 dan otomatis menjalankan `make setup && make data && make run`.
-Setelah selesai, jalankan `make dashboard` atau `make dagster-ui`; port 8501 dan 3000 sudah
-diteruskan.
-
-## Masalah data yang disimulasikan
-
-Generator sengaja menanam masalah yang biasa kamu temui di data transaksi sungguhan:
-
-| Masalah | Contoh di data | Ditangani di |
-|---|---|---|
-| Event duplikat | record yang sama dikirim dua kali, di drop yang sama atau drop besoknya | `stg_*`: `row_number()` per natural key + waktu event |
-| Update yang datang terlambat | status `delivered` tiba 1–3 hari setelah kejadian, kadang setelah status yang lebih baru | `int_orders__current` memilih status terakhir berdasarkan `updated_at`, bukan urutan kedatangan; `fct_orders` menghitung ulang pesanan yang punya event baru |
-| Pelanggan pindah alamat | `customer_id` sama, kota/provinsi berubah | snapshot `snp_customers` (SCD2) + point-in-time join |
-| Pelanggan baru yang datanya telat | pesanan tiba lebih dulu daripada record pelanggannya | baris `unknown` di `dim_customers`, dicoba ulang di run berikutnya; test `warn_orders_with_unknown_customer` |
-| Pesanan batal dan refund | pembayaran kedaluwarsa, dibatalkan pembeli, COD ditolak, refund setelah diterima | `status_reason`, `is_cancelled`, `is_refunded`, `net_gmv_amount` |
-| Zona waktu | orders: ISO UTC (`...Z`); payments: epoch milidetik; shipments: jam WIB tanpa offset | macro `parse_iso_utc`, `epoch_ms()`, `wib_to_utc`; singular test `assert_delivery_after_order` |
-| Ejaan tidak seragam | `QRIS`/`qris`, `VA`/`virtual_account`, provinsi huruf besar atau berspasi | macro `normalize_payment_method` (+ unit test), `province_key` dicocokkan ke seed |
-| Drop belum lengkap | folder drop tanpa `_manifest.json` | `source_api.py` melewatinya sampai manifest ada |
-
-## Strategi data quality
-
-Pemeriksaan dipasang di setiap lapisan, dan yang paling mahal kalau lolos diberi penjaga sendiri.
-Angka di gambar berasal dari keluaran `dbt test` pada run terakhir.
-
-<p align="center"><img src="docs/img/kualitas-data.svg" width="100%" alt="82 test dbt: 21 unik, 36 not null, 6 relationships, 17 aturan bisnis, 2 unit test. Ditambah 17 pytest dan 3 asset check Python. Langkah CI: setup, lint, data rekaan, pipeline, test, incremental, dbt docs."></p>
+<p align="center"><img src="docs/img/kualitas-data.svg" width="100%" alt="82 test dbt: 21 unique, 36 not null, 6 relationships, 17 aturan bisnis, 2 unit test. Ditambah 17 pytest dan 3 asset check Python. Langkah CI: setup, lint, data rekaan, pipeline, test, incremental, dbt docs."></p>
 
 | Kelompok di gambar | Isi dari `dbt test` |
 |---|---|
-| Unik (21) | 15 `unique` + 6 `unique_combination_of_columns` |
+| Unique (21) | 15 `unique` + 6 `unique_combination_of_columns` |
 | Not null (36) | `not_null` di key dan kolom wajib |
-| Relationships (6) | key di staging ke seed, key di fact ke dimensi |
+| Relationships (6) | key di staging ke seed, key di fact table ke dimension table |
 | Aturan bisnis (17) | 5 `accepted_values` + 7 `non_negative` + 5 singular test |
 | Unit test (2) | normalisasi metode bayar, konversi WIB ke UTC |
 
 <details>
-<summary><b>Rincian per lapisan</b></summary>
+<summary><b>Rincian per layer</b></summary>
 
-1. **Ingest.** Tiap drop dimuat dalam satu transaksi bersama update watermark. Jumlah baris
-   yang masuk dicocokkan dengan `_manifest.json`; kalau beda, transaksi di-rollback dan watermark
-   tidak bergerak (diuji di `tests/test_ingest.py`).
-2. **dbt generic test.** `unique`, `not_null`, `accepted_values`, `relationships` di setiap
-   key dan kolom status, plus dua generic test buatan sendiri (`non_negative`,
+1. **Ingest.** Tiap drop dimuat dalam satu transaksi bersama update watermark. Jumlah baris yang
+   masuk dicocokkan dengan `_manifest.json`; kalau beda, transaksi di-rollback dan watermark tidak
+   bergerak (diuji di `tests/test_ingest.py`).
+2. **dbt generic test.** `unique`, `not_null`, `accepted_values`, dan `relationships` terpasang di
+   setiap key dan kolom status, ditambah dua generic test buatan sendiri (`non_negative`,
    `unique_combination_of_columns`).
 3. **dbt singular test.**
-   - `assert_fct_orders_in_sync_with_sources`: fact incremental harus sama dengan hitung penuh dari intermediate.
-   - `assert_scd2_windows_do_not_overlap`: versi pelanggan tidak tumpang tindih, tepat satu yang current.
+   - `assert_fct_orders_in_sync_with_sources`: fact incremental harus sama dengan hitungan penuh dari intermediate.
+   - `assert_scd2_windows_do_not_overlap`: versi pelanggan tidak tumpang tindih, dan tepat satu yang current.
    - `assert_gmv_reconciles_with_items`: GMV di `fct_orders` = jumlah item yang tidak batal.
-   - `assert_delivery_after_order`: menangkap konversi zona waktu yang salah arah.
+   - `assert_delivery_after_order`: menangkap konversi timezone yang salah arah.
    - `warn_orders_with_unknown_customer` (severity `warn`): late-arriving dimension.
 4. **dbt unit test.** Normalisasi metode bayar dan konversi WIB ke UTC diuji dengan input tetap.
-5. **Dagster asset check.** Semua data test dbt muncul sebagai asset check. Ditambah tiga check
-   Python: watermark sudah mengejar drop terbaru (blocking), raw orders tanpa key kosong, dan
+5. **Dagster asset check.** Semua data test dbt muncul sebagai asset check. Selain itu ada tiga
+   check Python: watermark sudah mengejar drop terbaru (blocking), raw orders tanpa key kosong, dan
    hari terakhir di mart GMV tidak kosong.
-6. **pytest.** Generator deterministik, ingest idempoten, dan uji paling penting:
-   **hasil incremental = hasil full refresh** (`tests/test_incremental_matches_full_refresh.py`).
-7. **CI.** Setiap push menjalankan lint, generate data, pipeline, test, lalu run incremental
+6. **pytest.** Test memastikan generator deterministik dan ingest idempotent. Test terpentingnya
+   membuktikan **hasil incremental = hasil full refresh**
+   (`tests/test_incremental_matches_full_refresh.py`).
+7. **CI.** Setiap push menjalankan lint, generate data, pipeline, dan test, lalu run incremental
    kedua dan test lagi.
 
 </details>
@@ -316,74 +325,58 @@ Angka di gambar berasal dari keluaran `dbt test` pada run terakhir.
 <details>
 <summary><b>Kenapa DuckDB</b></summary>
 
-Satu berkas, tanpa server, cepat untuk analitik kolumnar, dan dbt-duckdb matang. Cocok untuk
-portfolio yang harus bisa dijalankan siapa saja dalam hitungan menit. Trade-off-nya: hanya satu
-proses yang boleh menulis ke berkas yang sama. Karena itu job Dagster memakai
-`in_process_executor` (step berjalan berurutan), dan dashboard membuka berkas dalam mode
+DuckDB cukup satu berkas tanpa server, cepat untuk analitik kolumnar, dan adapter dbt-duckdb sudah
+matang. Portfolio ini harus bisa dijalankan siapa saja dalam hitungan menit, jadi DuckDB cocok.
+Trade-off-nya, hanya satu proses yang boleh menulis ke berkas yang sama. Karena itu job Dagster
+memakai `in_process_executor` (step berjalan berurutan), dan dashboard membuka berkas dalam mode
 read-only.
 
 </details>
 
 <details>
-<summary><b>Kenapa Dagster, bukan Airflow</b></summary>
+<summary><b>Kenapa Dagster</b></summary>
 
-Dagster berpikir dalam *asset* (tabel yang dihasilkan), bukan task. Dengan `dagster-dbt`, setiap
-model dbt jadi asset dan setiap test dbt jadi asset check, sehingga lineage dari `raw.orders`
-sampai `agg_daily_gmv_province` terlihat di satu graf tanpa ditulis ulang. Untuk jalan lokal
-cukup `dagster dev`, tanpa scheduler dan metadata database terpisah. Airflow juga umum dipakai di
-industri; konsep yang kamu latih di sini (schedule, dependency, retry, idempotensi) tetap berlaku
-di sana.
-
-</details>
-
-<details>
-<summary><b>Strategi incremental</b></summary>
-
-Ada dua lapis:
-- *Ingest* memakai watermark tanggal drop. Raw append-only, tidak pernah di-update, sehingga
-  bisa di-replay kapan saja dengan `--full-refresh`.
-- *`fct_orders`* memakai `delete+insert` per `order_id`. Yang dihitung ulang: pesanan yang punya
-  event baru di salah satu dari empat sumber (dideteksi lewat `_batch_id`, bukan jam sistem),
-  pesanan dalam lookback window 3 hari, dan pesanan yang pelanggannya dulu belum diketahui.
-  Event diproses berdasarkan *waktu kedatangan*, tapi status dipilih berdasarkan *waktu
-  kejadian*, karena itulah cara menangani late-arriving data tanpa kehilangan update.
-- `fct_order_items` dan mart reporting dibangun ulang penuh. Di skala ini itu lebih murah
-  daripada kompleksitas incremental tambahan.
+Dagster memodelkan pipeline sebagai *asset*, yaitu tabel yang dihasilkan, sedangkan Airflow
+memodelkannya sebagai task. Dengan `dagster-dbt`, setiap model dbt menjadi asset dan setiap test
+dbt menjadi asset check, sehingga lineage dari `raw.orders` sampai `agg_daily_gmv_province`
+terlihat di satu graf tanpa ditulis ulang. Untuk jalan lokal cukup `dagster dev`, tanpa scheduler
+dan metadata database terpisah. Airflow tetap umum dipakai di industri, dan konsep yang kamu latih
+di sini (schedule, dependency, retry, idempotency) berlaku juga di sana.
 
 </details>
 
 <details>
-<summary><b>SCD2 lewat snapshot</b></summary>
+<summary><b>SCD Type 2 lewat snapshot</b></summary>
 
-Snapshot dbt menyimpan riwayat dari sumber yang hanya memberi keadaan terkini, dan itu pola yang
-paling sering kamu temui. Konsekuensinya: snapshot hanya melihat keadaan *saat dijalankan*.
+Snapshot dbt menyimpan riwayat dari source yang hanya memberi keadaan terkini, dan pola ini yang
+paling sering kamu temui. Konsekuensinya, snapshot hanya melihat keadaan *saat dijalankan*.
 Backfill 28 hari dalam satu run membuat perubahan alamat di dalam rentang itu runtuh jadi satu
 versi; riwayat baru terbentuk mulai run harian berikutnya. Versi pertama tiap pelanggan dibuka
-sejak `1900-01-01` supaya pesanan lama tetap punya pasangan. Karena sumber di repo ini juga
-mengirim CDC, alternatifnya adalah membangun SCD2 langsung dari riwayat raw dengan window
-function: lebih akurat untuk backfill, tapi bergantung pada sumber yang selalu mengirim setiap
+sejak `1900-01-01` supaya pesanan lama tetap punya pasangan. Source di repo ini juga mengirim CDC,
+jadi alternatifnya adalah membangun SCD Type 2 langsung dari riwayat raw dengan window function.
+Cara itu lebih akurat untuk backfill, tapi bergantung pada source yang selalu mengirim setiap
 perubahan.
 
 </details>
 
 <details>
-<summary><b>Streamlit, bukan Evidence</b></summary>
+<summary><b>Kenapa Streamlit</b></summary>
 
 Rencana awalnya Evidence.dev. Saat repo ini dibuat (Desember 2026), template resminya
 (`evidence-dev/template`) menandai `npm run sources` dan `npm run build` sebagai deprecated dan
-mengarahkan ke CLI terpisah, jadi syarat kami (pasang dan build bersih lewat npm) tidak
-terpenuhi. Streamlit dipilih karena satu bahasa dan satu virtualenv dengan pipeline, dan bisa
-diuji otomatis lewat `streamlit.testing` di pytest.
+mengarahkan ke CLI terpisah, jadi syarat kami (pasang dan build bersih lewat npm) tidak terpenuhi.
+Streamlit dipilih karena memakai bahasa dan virtualenv yang sama dengan pipeline, dan bisa di-test
+otomatis lewat `streamlit.testing` di pytest.
 
 </details>
 
 <details>
 <summary><b>Hal kecil yang disengaja</b></summary>
 
-- WIB dikonversi dengan offset tetap +7 jam: WIB tidak memakai daylight saving, dan cara ini
-  tidak bergantung pada extension zona waktu.
-- Tidak memakai paket dbt (`dbt_utils` dsb.), supaya proyek bisa jalan tanpa `dbt deps` dan
-  tanpa internet setelah setup.
+- WIB dikonversi dengan offset tetap +7 jam. WIB tidak memakai daylight saving, dan cara ini tidak
+  bergantung pada extension timezone.
+- Proyek tidak memakai paket dbt (`dbt_utils` dsb.), supaya bisa jalan tanpa `dbt deps` dan tanpa
+  internet setelah setup.
 - Seed `categories.csv` dibaca juga oleh generator, jadi daftar kategori hanya ada di satu tempat.
 
 </details>
@@ -393,8 +386,8 @@ diuji otomatis lewat `streamlit.testing` di pytest.
 <details>
 <summary><b>Keluaran <code>make status</code>: backfill 28 hari, lalu tiga run incremental</b></summary>
 
-Keluaran `make status` dari clone bersih, dengan seed bawaan (42). Angkanya deterministik untuk
-versi Python dan dependensi yang sama.
+Angka di bawah adalah keluaran `make status` dari clone bersih dengan seed bawaan (42). Angkanya
+deterministik untuk versi Python dan dependensi yang sama.
 
 Setelah `make data && make run` (28 drop, 5 Januari s.d. 1 Februari 2026):
 
@@ -414,49 +407,49 @@ Lalu tiga run tambahan untuk menguji jalur incremental:
 | `make run` lagi tanpa drop baru | 0 | 0 | 518 / 5.392 | 7 |
 
 Cara membacanya:
-- Ingest hanya memuat drop setelah watermark; run tanpa drop baru memuat nol baris.
+- Ingest hanya memuat drop setelah watermark, sehingga run tanpa drop baru memuat nol baris.
 - `fct_orders` menulis ulang sebagian kecil baris: pesanan dengan event baru ditambah lookback
-  window 3 hari. Karena lookback, run tanpa data baru pun tetap menghitung ulang pesanan 3 hari
-  terakhir (518 baris di atas). Itu harga yang sengaja dibayar untuk menangkap perubahan alamat
-  yang datang terlambat; kecilkan `fct_orders_lookback_days` kalau tidak dibutuhkan.
+  window 3 hari. Karena lookback itu, run tanpa data baru pun tetap menghitung ulang pesanan 3 hari
+  terakhir (518 baris di atas). Biaya ini sengaja dibayar untuk menangkap perubahan alamat yang
+  datang terlambat; kecilkan `fct_orders_lookback_days` kalau tidak dibutuhkan.
 - Riwayat SCD2 mulai terbentuk sejak run harian pertama sesudah backfill.
-- Di drop 2026-02-03 ada satu pesanan yang pelanggannya belum tiba, sehingga
-  `warn_orders_with_unknown_customer` memberi WARN (bukan error) dan pesanan itu dicoba lagi di
-  run berikutnya.
+- Di drop 2026-02-03 ada satu pesanan yang pelanggannya belum tiba. Test
+  `warn_orders_with_unknown_customer` memberi WARN tanpa menggagalkan run, dan pesanan itu dicoba
+  lagi di run berikutnya.
 
-`make status` menampilkan semua angka ini, termasuk run dbt mana yang terakhir menulis tiap baris
-`fct_orders` (kolom `_dbt_invocation_id`).
+`make status` juga menampilkan run dbt mana yang terakhir menulis tiap baris `fct_orders` (kolom
+`_dbt_invocation_id`).
 
 </details>
 
 ## Keterbatasan
 
-- **Data rekaan.** Distribusi, tingkat batal, dan kecepatan kirim adalah parameter generator,
-  bukan hasil observasi.
-- **Angka hari-hari terakhir bisa berubah.** Pesanan yang masih menunggu pembayaran dihitung
-  dalam GMV dan keluar kalau nanti batal; minggu terakhir di mart mingguan juga belum penuh.
-- **Repeat rate tersensor di kiri.** Riwayat sebelum 5 Januari 2026 tidak ada, jadi minggu-minggu
-  awal pasti terlihat rendah.
-- **Riwayat SCD2 bergantung pada frekuensi snapshot** (lihat keputusan desain). Lookback 3 hari
-  di `fct_orders` menutup sebagian kasus perubahan alamat yang datang terlambat, tidak semuanya.
+- **Data rekaan.** Distribusi, tingkat batal, dan kecepatan kirim berasal dari parameter generator
+  dan tidak mewakili observasi nyata.
+- **Angka hari-hari terakhir bisa berubah.** Pesanan yang masih menunggu pembayaran dihitung dalam
+  GMV dan keluar kalau nanti batal. Minggu terakhir di mart mingguan juga belum penuh.
+- **Repeat rate terkena left censoring.** Riwayat sebelum 5 Januari 2026 tidak ada, jadi
+  minggu-minggu awal pasti terlihat rendah.
+- **Riwayat SCD2 bergantung pada frekuensi snapshot** (lihat keputusan desain). Lookback 3 hari di
+  `fct_orders` menutup sebagian kasus perubahan alamat yang datang terlambat, tidak semuanya.
 - **Satu penulis DuckDB.** Membuka dashboard tepat saat pipeline menulis bisa memunculkan error
-  lock; tunggu pipeline selesai lalu muat ulang.
-- **Skala kecil.** Sekitar 5 ribu pesanan untuk 28 hari. Pilihan "bangun ulang penuh" di beberapa
-  model tidak akan bertahan di volume production.
+  lock. Tunggu pipeline selesai, lalu muat ulang.
+- **Skala kecil.** Data 28 hari hanya berisi sekitar 5 ribu pesanan. Pilihan full rebuild di
+  beberapa model tidak akan bertahan di volume production.
 
 ## Kalau dibawa ke production
 
 - Ganti `source_api.py` dengan klien API sungguhan (pagination, retry dengan backoff, rate limit)
   dan simpan berkas mentah di object storage (S3/GCS) sebelum dimuat.
-- Pindahkan warehouse ke BigQuery, Snowflake, atau Postgres. Model dbt hampir tidak berubah;
-  `delete+insert` bisa diganti `merge`, dan fact dipartisi per tanggal.
-- Simpan state ingest dan metadata Dagster di Postgres, deploy Dagster sebagai service
-  (atau Dagster+), dan nyalakan schedule `marketplace_daily_0600_wib`.
+- Pindahkan data warehouse ke BigQuery, Snowflake, atau Postgres. Model dbt hampir tidak berubah;
+  `delete+insert` bisa diganti `merge`, dan fact table di-partition per tanggal.
+- Simpan state ingest dan metadata Dagster di Postgres, deploy Dagster sebagai service (atau
+  Dagster+), dan nyalakan schedule `marketplace_daily_0600_wib`.
 - Tambahkan alert (Slack/email) untuk asset check yang gagal dan source freshness (`dbt source
   freshness` sudah dikonfigurasi di `_sources.yml`).
-- Buat data contract dengan tim sumber: skema, format waktu, dan ejaan enum yang disepakati,
-  sehingga masalah seperti `qris` vs `QRIS` ditolak di pintu masuk.
-- Tangani PII pelanggan (nama, alamat lengkap, nomor HP) dengan masking dan kontrol akses; data
+- Sepakati data contract dengan tim source: schema, format waktu, dan ejaan enum, sehingga masalah
+  seperti `qris` vs `QRIS` ditolak sejak ingest.
+- Tangani PII pelanggan (nama, alamat lengkap, nomor HP) dengan masking dan kontrol akses. Data
   rekaan di sini sengaja tidak memuatnya.
 - Pisahkan environment dev/staging/prod dan jalankan `dbt build --select state:modified+` di CI
   supaya build tetap cepat saat proyek membesar.
